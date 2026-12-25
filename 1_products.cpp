@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -38,6 +39,7 @@ int main() {
     string signature(header.signature, 4);
     cout << "Signature: " << signature << "\nSize: " << header.fileSize
          << "\nRecords: " << header.count << "\nVersion: " << header.version << '\n';
+    // На фото последний знак похож и на цифру 0, и на букву O.
     if (signature != "BDT0" && signature != "BDTO") {
         cerr << "Invalid signature\n";
         return 1;
@@ -63,6 +65,43 @@ int main() {
         const char* type = p.type == 1 ? "with discount" : "no discount";
         cout << name.c_str() << " | " << type << " | " << p.price
              << " RUB | quantity: " << p.quantity << '\n';
+    }
+
+    uint64_t total = 0;
+    uint64_t priceSum = 0;
+    uint32_t discounts = 0;
+    vector<Product> filtered;
+    for (const Product& p : products) {
+        // Для общей стоимости учитываем количество. Для среднего берём цену один раз.
+        total += uint64_t(p.price) * p.quantity;
+        priceSum += p.price;
+        if (p.type == 1) ++discounts;
+        if (p.price < 5000) filtered.push_back(p);
+    }
+
+    double average = 0;
+    if (header.count > 0) average = double(priceSum) / header.count;
+    cout << "Total: " << total << " RUB\n";
+    cout << fixed << setprecision(2) << "Average: " << average << " RUB\n";
+    cout << "Discounted: " << discounts << "\nFiltered: " << filtered.size() << '\n';
+
+    // Сохраняем тот же формат. У нового файла свои размер и число записей.
+    if (filesystem::exists("filtered.dat")) {
+        cerr << "filtered.dat already exists. Use a new folder.\n";
+        return 1;
+    }
+    Header result = header;
+    result.count = static_cast<uint32_t>(filtered.size());
+    result.fileSize = 14 + 49 * result.count;
+    ofstream out("filtered.dat", ios::binary);
+    out.write(reinterpret_cast<const char*>(&result), sizeof(result));
+    for (const Product& p : filtered) {
+        out.write(reinterpret_cast<const char*>(&p), sizeof(p));
+    }
+    out.close();
+    if (!out) {
+        cerr << "Cannot write filtered.dat\n";
+        return 1;
     }
     return 0;
 }

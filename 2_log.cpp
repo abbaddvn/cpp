@@ -51,6 +51,36 @@ int main() {
         }
         if (entry.type == "INFO_") entry.type = "INFO";
     }
-    cout << "Lines: " << count << '\n';
+
+    size_t info = 0, errors = 0, debug = 0;
+    string lastError = "none";
+    for (size_t i = 0; i < count; ++i) {
+        const LogEntry& entry = logs[i];
+        if (entry.type == "INFO") {
+            ++info;
+        } else if (entry.type == "DEBUG") {
+            ++debug;
+        } else if (entry.type == "ERROR") {
+            ++errors;
+            // Журнал отсортирован. Каждая новая ошибка позднее предыдущей.
+            lastError = entry.date + " " + entry.time;
+        } else {
+            cerr << "Unknown type on line " << i + 1 << '\n';
+            return 1;
+        }
+
+        // У третьей записи индекс 2. Сравниваем только текст сообщения.
+        if (i >= 2 && entry.message == logs[i - 1].message
+                   && entry.message == logs[i - 2].message) {
+            cout << "Repeated (lines " << i - 1 << "-" << i + 1 << "): "
+                 << entry.message << '\n';
+        }
+    }
+
+    double percent = 0;
+    if (count > 0) percent = 100.0 * errors / count;
+    cout << "Lines: " << count << "\nINFO: " << info << "\nERROR: " << errors
+         << "\nDEBUG: " << debug << "\nLast error: " << lastError << '\n';
+    cout << fixed << setprecision(2) << "Errors: " << percent << "%\n";
     return 0;
 }

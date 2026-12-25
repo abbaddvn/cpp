@@ -36,5 +36,24 @@ int main(int argc, char* argv[]) {
         return 1;
     }
     cout << "Offsets: " << count << "\nBytes: " << text.size() << '\n';
+
+    string message;
+    uint64_t position = 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        // Читаем массив по одному числу, хранить его целиком не нужно.
+        uint32_t offset;
+        if (!bin.read(reinterpret_cast<char*>(&offset), sizeof(offset))) {
+            cerr << "Missing offset #" << i + 1 << '\n';
+            return 1;
+        }
+        // В первый раз получаем 0 + начальная позиция, дальше прибавляем шаг.
+        position += offset;
+        if (position >= text.size()) {
+            cerr << "Offset #" << i + 1 << " out of bounds: " << position << '\n';
+            return 1;
+        }
+        message += text[position];
+    }
+    cout << message << '\n';
     return 0;
 }
