@@ -2,9 +2,17 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 using namespace std;
 
 int main(int argc, char* argv[]) {
+#ifdef _WIN32
+    // Консоль Windows будет выводить текст в кодировке UTF-8.
+    SetConsoleOutputCP(CP_UTF8);
+#endif
+
     // Номер храним строкой, чтобы в "04" сохранился ноль.
     string variant = "04";
     if (argc > 1) variant = argv[1];
