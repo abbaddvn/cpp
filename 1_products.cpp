@@ -5,6 +5,9 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 using namespace std;
 
 // В файле поля идут подряд. Запрещаем компилятору добавлять промежутки.
@@ -28,6 +31,11 @@ static_assert(sizeof(Header) == 14);
 static_assert(sizeof(Product) == 49);
 
 int main() {
+#ifdef _WIN32
+    // Консоль Windows будет выводить текст в кодировке UTF-8.
+    SetConsoleOutputCP(CP_UTF8);
+#endif
+
     ifstream file("products_01.dat", ios::binary);
     Header header;
     if (!file.read(reinterpret_cast<char*>(&header), sizeof(header))) {

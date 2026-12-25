@@ -4,6 +4,9 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 using namespace std;
 
 struct LogEntry {
@@ -14,6 +17,11 @@ struct LogEntry {
 };
 
 int main() {
+#ifdef _WIN32
+    // Консоль Windows будет выводить текст в кодировке UTF-8.
+    SetConsoleOutputCP(CP_UTF8);
+#endif
+
     ifstream file("log_132.txt");
     if (!file) {
         cerr << "Cannot open log_132.txt\n";
