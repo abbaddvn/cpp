@@ -18,77 +18,83 @@ struct LogEntry {
 
 int main() {
 #ifdef _WIN32
-    // Консоль Windows будет выводить текст в кодировке UTF-8.
     SetConsoleOutputCP(CP_UTF8);
 #endif
 
     ifstream file("log_132.txt");
     if (!file) {
-        cerr << "Cannot open log_132.txt\n";
+        cout << "Ошибка открытия log_132.txt\n";
         return 1;
     }
 
-    // Первый проход. Считаем строки, затем возвращаемся к началу.
+    // 1. Считаем строки, чтобы узнать размер массива.
     string line;
     size_t count = 0;
     while (getline(file, line)) {
-        ++count;
+        count++;
     }
     if (file.bad()) {
-        cerr << "Read error\n";
+        cout << "Ошибка чтения файла\n";
         return 1;
     }
-    file.clear();
-    file.seekg(0);
+    file.clear();  // Снимаем флаг конца файла.
+    file.seekg(0); // Возвращаемся к началу.
 
-    // Второй проход. vector выделяет память для count структур.
+    // 2. Одна строка журнала соответствует одной структуре LogEntry.
     vector<LogEntry> logs(count);
-    for (size_t i = 0; i < count; ++i) {
+    for (size_t i = 0; i < count; i++) {
         if (!getline(file, line)) {
-            cerr << "Read error on line " << i + 1 << '\n';
+            cout << "Не удалось прочитать строку " << i + 1 << '\n';
             return 1;
         }
         if (!line.empty() && line.back() == '\r') line.pop_back();
         istringstream row(line);
-        LogEntry& entry = logs[i];
-        // Первые три поля читаем по словам, остаток строки — целиком.
-        if (!(row >> entry.type >> entry.date >> entry.time)
-            || !getline(row >> ws, entry.message)) {
-            cerr << "Invalid line " << i + 1 << '\n';
+        row >> logs[i].type >> logs[i].date >> logs[i].time;
+        // Сообщение может состоять из нескольких слов.
+        getline(row >> ws, logs[i].message);
+        if (!row) {
+            cout << "Неверный формат строки " << i + 1 << '\n';
             return 1;
         }
-        if (entry.type == "INFO_") entry.type = "INFO";
     }
 
-    size_t info = 0, errors = 0, debug = 0;
-    string lastError = "none";
-    for (size_t i = 0; i < count; ++i) {
-        const LogEntry& entry = logs[i];
-        if (entry.type == "INFO") {
-            ++info;
-        } else if (entry.type == "DEBUG") {
-            ++debug;
-        } else if (entry.type == "ERROR") {
-            ++errors;
-            // Журнал отсортирован. Каждая новая ошибка позднее предыдущей.
-            lastError = entry.date + " " + entry.time;
+    // 3. Считаем записи каждого типа.
+    size_t info = 0;
+    size_t errors = 0;
+    size_t debug = 0;
+    string lastError = "ошибок не было";
+    for (size_t i = 0; i < count; i++) {
+        string type = logs[i].type;
+        if (type == "INFO" || type == "INFO_") {
+            info++;
+        } else if (type == "DEBUG") {
+            debug++;
+        } else if (type == "ERROR") {
+            errors++;
+            // Журнал уже отсортирован по времени.
+            lastError = logs[i].date + " " + logs[i].time;
         } else {
-            cerr << "Unknown type on line " << i + 1 << '\n';
+            cout << "Неизвестный тип в строке " << i + 1 << '\n';
             return 1;
         }
+    }
 
-        // У третьей записи индекс 2. Сравниваем только текст сообщения.
-        if (i >= 2 && entry.message == logs[i - 1].message
-                   && entry.message == logs[i - 2].message) {
-            cout << "Repeated (lines " << i - 1 << "-" << i + 1 << "): "
-                 << entry.message << '\n';
+    // 4. Начиная с третьей строки, сравниваем сообщение с двумя предыдущими.
+    for (size_t i = 2; i < count; i++) {
+        string message = logs[i].message;
+        if (message == logs[i - 1].message && message == logs[i - 2].message) {
+            cout << "Повтор в строках " << i - 1 << "-" << i + 1 << ": " << message << '\n';
+            break;
         }
     }
 
     double percent = 0;
     if (count > 0) percent = 100.0 * errors / count;
-    cout << "Lines: " << count << "\nINFO: " << info << "\nERROR: " << errors
-         << "\nDEBUG: " << debug << "\nLast error: " << lastError << '\n';
-    cout << fixed << setprecision(2) << "Errors: " << percent << "%\n";
+    cout << "Всего строк: " << count << '\n';
+    cout << "INFO: " << info << '\n';
+    cout << "ERROR: " << errors << '\n';
+    cout << "DEBUG: " << debug << '\n';
+    cout << "Последняя ошибка: " << lastError << '\n';
+    cout << fixed << setprecision(2) << "Доля ошибок: " << percent << "%\n";
     return 0;
 }

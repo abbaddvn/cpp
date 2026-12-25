@@ -7,61 +7,62 @@
 #endif
 using namespace std;
 
-int main(int argc, char* argv[]) {
+int main() {
 #ifdef _WIN32
-    // Консоль Windows будет выводить текст в кодировке UTF-8.
     SetConsoleOutputCP(CP_UTF8);
 #endif
 
-    // Номер храним строкой, чтобы в "04" сохранился ноль.
+    // 1. Впиши номер из названий обоих файлов, включая начальный ноль.
     string variant = "04";
-    if (argc > 1) variant = argv[1];
-    string binName = "student_offsets_" + variant + ".bin";
-    string txtName = "student_task_" + variant + ".txt";
 
-    // В Windows текстовый режим меняет переводы строк и сдвигает позиции.
-    ifstream bin(binName, ios::binary);
-    ifstream file(txtName, ios::binary);
-    if (!bin || !file) {
-        cerr << "Cannot open " << binName << " or " << txtName << '\n';
+    // Смещения указаны в байтах, поэтому оба файла открываем в бинарном режиме.
+    ifstream bin("student_offsets_" + variant + ".bin", ios::binary);
+    ifstream txt("student_task_" + variant + ".txt", ios::binary);
+    if (!bin || !txt) {
+        cout << "Ошибка открытия файла. Проверь вариант " << variant << '\n';
         return 1;
     }
 
+    // 2. Первое число в файле — количество смещений.
     uint32_t count;
-    if (!bin.read(reinterpret_cast<char*>(&count), sizeof(count))) {
-        cerr << "Cannot read offset count\n";
+    bin.read(reinterpret_cast<char*>(&count), sizeof(count));
+    if (!bin) {
+        cout << "Не удалось прочитать количество смещений\n";
         return 1;
     }
 
-    // get сохраняет все байты, включая пробелы и переводы строк.
+    // 3. Читаем весь текст, включая пробелы и переводы строк.
     string text;
     char ch;
-    while (file.get(ch)) {
+    while (txt.get(ch)) {
         text += ch;
     }
-    if (file.bad()) {
-        cerr << "Text read error\n";
+    if (txt.bad()) {
+        cout << "Ошибка чтения текста\n";
         return 1;
     }
-    cout << "Offsets: " << count << "\nBytes: " << text.size() << '\n';
 
+    // 4. Каждое смещение даёт один байт сообщения.
     string message;
     uint64_t position = 0;
-    for (uint32_t i = 0; i < count; ++i) {
-        // Читаем массив по одному числу, хранить его целиком не нужно.
+    for (uint32_t i = 0; i < count; i++) {
         uint32_t offset;
-        if (!bin.read(reinterpret_cast<char*>(&offset), sizeof(offset))) {
-            cerr << "Missing offset #" << i + 1 << '\n';
+        bin.read(reinterpret_cast<char*>(&offset), sizeof(offset));
+        if (!bin) {
+            cout << "Не удалось прочитать смещение номер " << i + 1 << '\n';
             return 1;
         }
-        // В первый раз получаем 0 + начальная позиция, дальше прибавляем шаг.
+
+        // Первая позиция считается от нуля, остальные — от предыдущей.
         position += offset;
         if (position >= text.size()) {
-            cerr << "Offset #" << i + 1 << " out of bounds: " << position << '\n';
+            cout << "Позиция " << position << " выходит за границы файла\n";
             return 1;
         }
         message += text[position];
     }
+
+    cout << "Смещений: " << count << '\n';
     cout << message << '\n';
     return 0;
 }
