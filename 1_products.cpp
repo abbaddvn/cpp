@@ -1,86 +1,66 @@
-#include <cstdint>
-#include <filesystem>
+#include <iostream>
 #include <fstream>
 #include <iomanip>
-#include <iostream>
 #include <string>
 #include <vector>
-#ifdef _WIN32
+#include <cstdint>
+#include <filesystem>
 #include <windows.h>
-#endif
 using namespace std;
 
-// В файле поля идут подряд. Запрещаем компилятору добавлять промежутки.
+// В файле между полями нет промежутков.
 #pragma pack(push, 1)
 struct Header {
     char signature[4];
-    uint32_t fileSize;
-    uint32_t count;
+    uint32_t fileSize, count;
     uint16_t version;
 };
 
 struct Product {
     uint8_t type;
     char name[40];
-    uint32_t price;
-    uint32_t quantity;
+    uint32_t price, quantity;
 };
 #pragma pack(pop)
 
-static_assert(sizeof(Header) == 14);
-static_assert(sizeof(Product) == 49);
-
 int main() {
-#ifdef _WIN32
     SetConsoleOutputCP(CP_UTF8);
-#endif
 
-    // 1. Читаем заголовок и проверяем формат.
+    // Читаем заголовок
     ifstream file("products_01.dat", ios::binary);
-    if (!file) {
-        cout << "Ошибка открытия products_01.dat\n";
-        return 1;
-    }
-
     Header header;
-    file.read(reinterpret_cast<char*>(&header), sizeof(header));
+    file.read((char*)&header, sizeof(header));
     if (!file) {
-        cout << "Не удалось прочитать заголовок\n";
+        cout << "Ошибка чтения заголовка\n";
         return 1;
     }
 
-    // У сигнатуры ровно 4 байта, завершающего нуля может не быть.
     string signature(header.signature, 4);
-    cout << "Сигнатура: " << signature << '\n';
-    cout << "Размер файла: " << header.fileSize << '\n';
-    cout << "Записей: " << header.count << '\n';
-    cout << "Версия: " << header.version << '\n';
-    // На фото последний знак похож и на цифру 0, и на букву O.
+    cout << "Сигнатура: " << signature << endl;
+    cout << "Размер файла: " << header.fileSize << endl;
+    cout << "Записей: " << header.count << endl;
+    cout << "Версия: " << header.version << endl;
+
     if (signature != "BDT0" && signature != "BDTO") {
         cout << "Неверная сигнатура\n";
         return 1;
     }
 
-    // В начале 14 байт заголовка, затем по 49 байт на каждый товар.
-    file.seekg(0, ios::end);
-    uint64_t expected = 14ULL + 49ULL * header.count;
-    if (header.fileSize != expected || file.tellg() != streamoff(header.fileSize)) {
-        cout << "Неверный размер файла или число записей\n";
+    if (header.fileSize != 14 + 49ULL * header.count) {
+        cout << "Неверный размер в заголовке\n";
         return 1;
     }
-    file.seekg(sizeof(Header));
 
-    // 2. Читаем по одному товару. Храним только товары дешевле 5000 рублей.
-    uint64_t total = 0;
-    uint64_t priceSum = 0;
-    uint32_t discounts = 0;
+    // Считаем стоимость и отбираем товары дешевле 5000 рублей
+    uint64_t total = 0, priceSum = 0;
+    int discounts = 0;
     vector<Product> filtered;
+    Product p;
 
     for (uint32_t i = 0; i < header.count; i++) {
-        Product p;
-        file.read(reinterpret_cast<char*>(&p), sizeof(p));
+        file.read((char*)&p, sizeof(p));
         if (!file || p.type > 1) {
-            cout << "Ошибка в записи номер " << i + 1 << '\n';
+            cout << "Ошибка в записи " << i + 1 << endl;
             return 1;
         }
 
@@ -90,35 +70,34 @@ int main() {
             discounts++;
         }
 
-        // Ограничиваем длину имени, даже если в конце нет нулевого байта.
         string name(p.name, 40);
         cout << name.c_str() << " | " << type << " | " << p.price
-             << " руб. | Количество: " << p.quantity << '\n';
+             << " руб. | Количество: " << p.quantity << endl;
 
         total += uint64_t(p.price) * p.quantity;
         priceSum += p.price;
         if (p.price < 5000) filtered.push_back(p);
     }
 
-    // 3. Для средней цены учитываем каждую запись один раз.
     double average = 0;
     if (header.count > 0) average = double(priceSum) / header.count;
     cout << "Общая стоимость: " << total << " руб.\n";
     cout << fixed << setprecision(2) << "Средняя цена: " << average << " руб.\n";
-    cout << "Со скидкой: " << discounts << '\n';
-    cout << "Дешевле 5000 руб.: " << filtered.size() << '\n';
+    cout << "Со скидкой: " << discounts << endl;
+    cout << "Дешевле 5000 руб.: " << filtered.size() << endl;
 
-    // 4. Сохраняем заголовок с новым размером и отобранные товары.
+    // Обновляем заголовок и сохраняем выбранные записи
     if (filesystem::exists("filtered.dat")) {
-        cout << "filtered.dat уже существует. Выбери другую папку.\n";
+        cout << "filtered.dat уже существует\n";
         return 1;
     }
+
     header.count = uint32_t(filtered.size());
     header.fileSize = 14 + 49 * header.count;
     ofstream out("filtered.dat", ios::binary);
-    out.write(reinterpret_cast<const char*>(&header), sizeof(header));
-    for (uint32_t i = 0; i < header.count; i++) {
-        out.write(reinterpret_cast<const char*>(&filtered[i]), sizeof(Product));
+    out.write((char*)&header, sizeof(header));
+    for (Product item : filtered) {
+        out.write((char*)&item, sizeof(item));
     }
     out.close();
     if (!out) {

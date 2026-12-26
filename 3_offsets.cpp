@@ -1,68 +1,50 @@
-#include <cstdint>
-#include <fstream>
 #include <iostream>
+#include <fstream>
 #include <string>
-#ifdef _WIN32
+#include <cstdint>
 #include <windows.h>
-#endif
 using namespace std;
 
 int main() {
-#ifdef _WIN32
     SetConsoleOutputCP(CP_UTF8);
-#endif
 
-    // 1. Впиши номер из названий обоих файлов, включая начальный ноль.
-    string variant = "04";
+    // Открываем оба файла в бинарном режиме, чтобы сохранить позиции байтов
+    ifstream bin("student_offsets_04.bin", ios::binary);
+    ifstream txt("student_task_04.txt", ios::binary);
 
-    // Смещения указаны в байтах, поэтому оба файла открываем в бинарном режиме.
-    ifstream bin("student_offsets_" + variant + ".bin", ios::binary);
-    ifstream txt("student_task_" + variant + ".txt", ios::binary);
-    if (!bin || !txt) {
-        cout << "Ошибка открытия файла. Проверь вариант " << variant << '\n';
-        return 1;
-    }
-
-    // 2. Первое число в файле — количество смещений.
+    // Читаем количество смещений
     uint32_t count;
-    bin.read(reinterpret_cast<char*>(&count), sizeof(count));
-    if (!bin) {
-        cout << "Не удалось прочитать количество смещений\n";
+    bin.read((char*)&count, sizeof(count));
+    if (!bin || !txt) {
+        cout << "Ошибка чтения файлов" << endl;
         return 1;
     }
 
-    // 3. Читаем весь текст, включая пробелы и переводы строк.
+    // Читаем весь текст вместе с пробелами
     string text;
     char ch;
     while (txt.get(ch)) {
         text += ch;
     }
-    if (txt.bad()) {
-        cout << "Ошибка чтения текста\n";
-        return 1;
-    }
 
-    // 4. Каждое смещение даёт один байт сообщения.
+    // Извлекаем секретное сообщение
     string message;
     uint64_t position = 0;
-    for (uint32_t i = 0; i < count; i++) {
-        uint32_t offset;
-        bin.read(reinterpret_cast<char*>(&offset), sizeof(offset));
-        if (!bin) {
-            cout << "Не удалось прочитать смещение номер " << i + 1 << '\n';
-            return 1;
-        }
+    uint32_t offset;
 
-        // Первая позиция считается от нуля, остальные — от предыдущей.
+    for (uint32_t i = 0; i < count; i++) {
+        bin.read((char*)&offset, sizeof(offset));
+        if (!bin) return 1;
+
         position += offset;
         if (position >= text.size()) {
-            cout << "Позиция " << position << " выходит за границы файла\n";
+            cout << "Выход за границы файла" << endl;
             return 1;
         }
         message += text[position];
     }
 
-    cout << "Смещений: " << count << '\n';
-    cout << message << '\n';
+    cout << "Количество смещений: " << count << endl;
+    cout << message << endl;
     return 0;
 }
